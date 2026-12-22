@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dock to Stock</title>
+<meta name="claude:search" content="A playable top-down factory simulator that follows raw material from the receiving dock through inspection, racking, line-side delivery, a four-station assembly line and test to finished goods and shipping. Pick one of ten plant designs or play goal-based missions, switch between kanban and push, FIFO and LIFO, tuggers, forklifts, robots or kit carts, cross-docking, vendor-managed inventory and mixed-model lines, then break things and watch a live shift P&L, line balance and trend charts react. Similar to a lean manufacturing training game or a simple discrete-event simulation.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3ef,#111316);--ink:light-dark(#17191c,#ecebe5);--mut:light-dark(#5b5f66,#a7abb1);--pan:light-dark(#ffffff,#1b1e23);--ln:light-dark(#dcdcd5,#2e323a);--acc:#f2c200;--dk:#17191c;--ok:light-dark(#1f7a45,#4cc27e);--warn:light-dark(#a86400,#f0a63a);--bad:light-dark(#c8352b,#ff6b5e);--line:light-dark(#2456c9,#6f9cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:24px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+pre,.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--dk);color:#f3f2ec;padding:20px 0 16px}
+header h1{font-size:clamp(34px,6vw,52px)}
+header p{margin:6px 0 0;color:#c9cbcf;max-width:66ch}
+.haz{height:10px;background:repeating-linear-gradient(135deg,var(--acc) 0 14px,var(--dk) 14px 28px)}
+</style>
+<header><div class="wrap"><h1>Dock to Stock</h1><p>A playable plant, from raw material on the truck to finished goods out the door. Pick a design or play a mission, change one system at a time, break something, and watch the floor, the line and the money react.</p></div></header>
+<div class="haz"></div>
+
+<style>
+.pick{padding-top:16px}
+.pick h2{margin-top:6px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0 8px}
+.dl button{text-align:left;background:var(--pan);border:2px solid var(--ln);border-radius:10px;padding:10px 12px;min-height:44px}
+.dl button[aria-pressed=true]{border-color:var(--acc);background:light-dark(#fff8d6,#2a2615)}
+.dl b{display:block;font:700 19px/1.1 "Barlow Condensed",sans-serif}
+.dl span{display:block;font-size:14px;color:var(--mut);line-height:1.35;margin-top:3px}
+@media(max-width:599px){.dl span{display:none}.dl b{font-size:17px}.dl button{padding:8px 10px}}
+.dl.ms button{background:var(--dk);border-color:var(--dk);color:#f3f2ec}
+.dl.ms span{color:#b9bcc1}
+.dl.ms button[aria-pressed=true]{border-color:var(--acc);background:#2a2615}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 16px;border:2px solid var(--ln);border-radius:999px;background:transparent;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--dk)}
+</style>
+<section class="pick wrap" aria-label="Plant designs and missions">
+<div class="tabs" role="tablist"><button role="tab" id="tabD" aria-selected="true">Plant designs</button><button role="tab" id="tabM" aria-selected="false">Missions</button></div>
+<div class="dl" id="designs"></div>
+<div class="dl ms" id="missions" hidden></div>
+</section>
+
+<style>
+main{display:grid;gap:16px;padding-top:8px;padding-bottom:28px}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}}
+.stage{background:var(--dk);border-radius:14px;padding:8px}
+.cvw{position:relative;aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#2a2d31}
+@media(min-width:600px){.cvw{aspect-ratio:5/3}}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.zoom{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+@media(min-width:600px){.zoom{flex-direction:column}}
+.zoom button{width:44px;height:44px;border:0;border-radius:8px;background:rgba(23,25,28,.85);color:#fff;font-weight:700;font-size:20px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 2px 2px;color:#e9e8e2}
+.clk{font:700 24px/1 "Barlow Condensed",sans-serif;margin-right:auto;font-variant-numeric:tabular-nums}
+.bar button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:8px;background:#2c3036;color:#f3f2ec;font-weight:600;font-size:15px}
+.bar button[aria-pressed=true]{background:var(--acc);color:var(--dk)}
+.hint{font-size:13px;color:#aeb2b8;margin:4px 2px 2px}
+.learn{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:16px;margin-top:14px}
+.learn h3{font-size:26px}
+.learn p{margin:8px 0 0;max-width:70ch}
+.learn ul{margin:6px 0 0;padding-left:20px;max-width:70ch}
+.learn .w{font-weight:700;margin-top:12px}
+.learn .pass{color:var(--ok);font-weight:700}.learn .fail{color:var(--bad);font-weight:700}
+</style>
+<main class="wrap">
+<div>
+<div class="stage">
+<div class="cvw"><canvas id="cv" aria-label="Top-down view of the plant floor. Tap a zone to learn about it."></canvas>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit plant to view" style="font-size:14px">Fit</button></div></div>
+<div class="bar"><span class="clk" id="clk">Day 1 06:00</span><button id="play" aria-pressed="false">Pause</button><span id="spd"></span><button id="reset">Restart</button><button id="snd" aria-pressed="false">Sound off</button></div>
+<p class="hint">Drag to pan, pinch or scroll to zoom, tap anything on the floor to learn what it does.</p>
+</div>
+<section class="learn" aria-live="polite"><h3 id="lt"></h3><div id="lb"></div></section>
+
+<style>
+.trend{margin-top:14px}
+.trend svg{display:block;width:100%;height:96px;touch-action:pan-y}
+.trend svg+svg{margin-top:6px;border-top:1px solid var(--ln)}
+.trend text{font:600 12px Barlow,sans-serif;fill:var(--mut)}
+.trend .cv{font:700 15px Barlow,sans-serif;fill:var(--ink)}
+.trend .ct{font:600 13px Barlow,sans-serif;fill:var(--mut)}
+.trend details{margin-top:8px;font-size:14px}
+.trend summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.trend table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.trend td,.trend th{text-align:right;padding:4px 6px;border-bottom:1px solid var(--ln)}
+.trend td:first-child,.trend th:first-child{text-align:left}
+</style>
+<section class="card trend"><h2>Shift trend</h2><p class="sub" style="margin:2px 0 6px;color:var(--mut);font-size:14px">Dashed lines mark disruptions. Hover or touch a chart to read any point in time.</p>
+<svg id="c1" role="img" aria-label="Units per hour over the shift"></svg>
+<svg id="c2" role="img" aria-label="Raw stock over the shift"></svg>
+<svg id="c3" role="img" aria-label="Finished goods waiting over the shift"></svg>
+<details><summary>Show as a table</summary><div class="scroll"><table id="ctab"></table></div></details>
+</section>
+</div>
+
+<style>
+.side{display:grid;gap:16px;align-content:start}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:14px 16px}
+.card h2{margin-bottom:8px}
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.board div{border-top:1px solid var(--ln);padding:8px 0}
+.board b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.board span{font-size:13px;color:var(--mut)}
+.board .bad b{color:var(--bad)}
+@media(min-width:600px) and (max-width:979px){.board{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.mis{background:var(--dk);color:#f3f2ec;border-color:var(--dk)}
+.mis h2{color:#fff}
+.mis .mt{font:700 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}
+.mis .ms2{font-size:13px;color:#b9bcc1;margin:2px 0 8px}
+.goals{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.goals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border-top:1px solid #33373e;padding-top:8px}
+.goals small{grid-column:1/-1;color:#b9bcc1;font-size:13px}
+.goals .st{font-weight:700;font-size:14px}
+.goals .on{color:#4cc27e}.goals .off{color:#ff8a80}
+.mrow{display:flex;gap:8px;margin-top:12px}
+.mrow button{flex:1;min-height:44px;border:0;border-radius:8px;background:#2c3036;color:#f3f2ec;font-weight:700}
+.mrow button:first-child{background:var(--acc);color:var(--dk)}
+.pl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+.pl td{padding:5px 0;border-top:1px solid var(--ln)}
+.pl td+td{text-align:right;font-weight:600}
+.pl .neg{color:var(--mut)}
+.pl tr.tot td{font:700 22px/1.2 "Barlow Condensed",sans-serif;border-top:2px solid var(--ink);padding-top:8px}
+.pl tr.tot.bad td+td{color:var(--bad)}
+.bal{display:grid;gap:8px}
+.bal div{display:grid;grid-template-columns:2.4em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:14px}
+.bal i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--line)}
+.bal .k i{background:var(--acc)}
+.bal b{font-weight:700}
+.bal em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bal p{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.dis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dis button{text-align:left;background:transparent;border:2px solid var(--ln);border-radius:10px;padding:8px 10px;min-height:44px}
+.dis button:hover{border-color:var(--bad)}
+.dis button[aria-pressed=true]{border-color:var(--bad);background:light-dark(#fdecea,#3a1d1b)}
+.dis button[aria-pressed=true] span{color:var(--bad);font-weight:600}
+.dis b{display:block;font-weight:700;font-size:15px;line-height:1.25}
+.dis span{display:block;font-size:13px;color:var(--mut);line-height:1.3;margin-top:2px}
+.sg{display:grid;gap:4px;margin-top:10px}
+.sg>span{font-size:13px;color:var(--mut);font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-height:44px;padding:0 10px;border:2px solid var(--ln);border-radius:8px;background:transparent;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--dk)}
+.log{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:7px;max-height:300px;overflow:auto}
+.log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;line-height:1.35}
+.log time{color:var(--mut);font-variant-numeric:tabular-nums;font-weight:600}
+.log .bad time{color:var(--bad)}.log .good time{color:var(--ok)}.log .warn time{color:var(--warn)}
+</style>
+<aside class="side">
+<section class="card mis" id="mcard" hidden><h2 id="mname"></h2><div class="mt" id="mtime"></div><div class="ms2" id="msub">left in the shift</div><ul class="goals" id="mgoals"></ul><div class="mrow"><button id="mretry">Retry</button><button id="mexit">Exit mission</button></div></section>
+<section class="card"><h2>Status board</h2><div class="board" id="board"></div></section>
+<section class="card"><h2>Shift P&amp;L</h2><table class="pl" id="pl"></table></section>
+<section class="card"><h2>Line balance</h2><div class="bal" id="bal"></div></section>
+<section class="card"><h2>Break something</h2><div class="dis" id="dis"></div></section>
+<section class="card"><h2>Systems</h2><div id="sys"></div></section>
+<section class="card"><h2>Floor log</h2><ul class="log" id="log"></ul></section>
+</aside>
+</main>
+
+<style>
+footer{padding-bottom:32px;color:var(--mut);font-size:14px}
+footer p{margin:0 0 6px;max-width:80ch}
+</style>
+<footer class="wrap"><p>Teaching model with illustrative numbers: a 4-minute cycle (15 units an hour), hourly trucks, a 6-hour shelf life, and made-up but plausible costs. It does not depict any real company's plant.</p></footer>
+
+<script src="js/data.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
