@@ -1,4 +1,23 @@
 // Mouse and touch input, charts, panels, buttons, and the main loop.
+/* ---------- layout ---------- */
+// Desktop shows two columns. Phone and tablet show one, with the mission card and Systems right under the plant.
+const wide=matchMedia('(min-width:980px)');
+const placeControls=()=>{if(wide.matches)$('side').prepend($('controls'));else $('deck').append($('controls'))};
+placeControls();wide.addEventListener('change',placeControls);
+function scrollToPanel(id){const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;$(id).scrollIntoView({behavior:calm?'auto':'smooth',block:'start'})}
+const onScreen=(el,top=0)=>{const r=el.getBoundingClientRect();return r.top>=top&&r.bottom<=innerHeight};
+function showPlant(){if(!onScreen(cv)||!onScreen($('sys')))scrollToPanel('deck')}
+// True while a finger or a mouse button is down, so the page never moves under it.
+// Touch events, not pointer events: the browser sends pointercancel when a finger starts to scroll.
+let fingerDown=false,mouseDown=false;
+for(const type of ['touchstart','touchend','touchcancel'])document.addEventListener(type,e=>{fingerDown=e.touches.length>0},{passive:true});
+for(const type of ['mousedown','mousemove','mouseup'])document.addEventListener(type,e=>{mouseDown=e.buttons>0});
+// When a mission ends, bring the result into view, but only for a player who is watching the plant and can't see a result yet.
+function showResult(){if(fingerDown||mouseDown)return;
+const view=cv.getBoundingClientRect(),middle=(view.top+view.bottom)/2;if(middle<0||middle>innerHeight)return;
+const stage=document.querySelector('.stage'),sticky=getComputedStyle(stage).position==='sticky',covered=sticky?Math.max(0,stage.getBoundingClientRect().bottom):0;
+if(!onScreen($('mtime'),covered)&&!onScreen($('lt'),covered))scrollToPanel(sticky?'deck':'mcard')}
+
 /* ---------- input ---------- */
 const ptrs=new Map();let down0=null,moved=false,pinch=null;
 const rel=(e,el)=>{const r=(el||cv).getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
@@ -7,7 +26,7 @@ cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catc
 cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=rel(e),q=ptrs.get(e.pointerId);ptrs.set(e.pointerId,p);
 if(ptrs.size===1){if(!moved&&Math.hypot(p.x-down0.x,p.y-down0.y)>6)moved=true;if(moved){V.ox+=p.x-q.x;V.oy+=p.y-q.y;fitted=false}}
 else if(ptrs.size===2&&pinch){const n=pinfo();zoomAt(n.x,n.y,n.d/pinch.d);V.ox+=n.x-pinch.x;V.oy+=n.y-pinch.y;pinch=n}});
-const up=e=>{if(!ptrs.has(e.pointerId))return;const p=rel(e);const single=ptrs.size===1;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(single&&!moved&&e.type==='pointerup')tap(p.x,p.y)};
+const up=e=>{if(!ptrs.has(e.pointerId))return;const p=rel(e);const single=ptrs.size===1;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(single&&!moved&&e.type==='pointerup'){tap(p.x,p.y);if(!wide.matches)scrollToPanel('learn')}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=rel(e);zoomAt(p.x,p.y,Math.exp(-e.deltaY*0.0015))},{passive:false});
 function tap(sx,sy){const wx=(sx-V.ox)/V.s,wy=(sy-V.oy)/V.s;
@@ -48,9 +67,9 @@ const tab=d=>{$('tabD').setAttribute('aria-selected',String(d));$('tabM').setAtt
 $('tabD').onclick=()=>tab(true);$('tabM').onclick=()=>tab(false);
 function applyDesign(id){const d=DESIGNS.find(x=>x.id===id);Object.assign(CFG,d.c);init();selZone=null;setTimeout(humLevel,0)}
 function startMission(id){const M=MISSIONS.find(m=>m.id===id);applyDesign(M.design);M.ev.forEach(e=>{e.f=false});S.mis={def:M,done:false};running=true;$('lt').textContent='Mission: '+M.n;$('lb').innerHTML=M.brief+'<p class="w">Goals by 14:00</p><ul>'+M.goals.map(g=>'<li>'+g.l+'</li>').join('')+'</ul><p>Use the Systems panel to change how the plant runs. Speed up the clock if you like.</p>';ui()}
-$('designs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;applyDesign(b.dataset.d);running=true;show('d_'+b.dataset.d);ui()});
-$('missions').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;startMission(b.dataset.m)});
-$('mretry').onclick=()=>{if(S.mis)startMission(S.mis.def.id)};
+$('designs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;applyDesign(b.dataset.d);running=true;show('d_'+b.dataset.d);ui();if(!wide.matches)showPlant()});
+$('missions').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;startMission(b.dataset.m);showPlant()});
+$('mretry').onclick=()=>{if(S.mis){startMission(S.mis.def.id);showPlant()}};
 $('mexit').onclick=()=>{if(S.mis){S.mis=null;running=true;show('intro');ui()}};
 $('dis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;toggleDis(b.dataset.a);ui()});
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.parentNode.dataset.k,raw=b.dataset.v,v=(k==='rate'||(k==='inbound'&&raw!=='vmi'))?+raw:raw;if(CFG[k]===v)return;
@@ -72,7 +91,7 @@ try{const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.co
 function setSound(on){soundOn=on&&audioInit();if(soundOn){unlockAudio();const go=()=>{humLevel();sfx('on')};if(AC.state!=='running')AC.resume().then(go).catch(go);else go()}else if(unlockEl){try{unlockEl.pause()}catch(_){}}humLevel();$('snd').textContent=soundOn?'Sound on':'Sound off';$('snd').setAttribute('aria-pressed',String(soundOn));try{localStorage.setItem('dts-sound',soundOn?'1':'0')}catch(_){}}
 $('snd').onclick=()=>setSound(!soundOn);
 let wantSound=false;try{wantSound=localStorage.getItem('dts-sound')==='1'}catch(_){}
-if(wantSound){$('snd').textContent='Sound on (tap to start)';document.addEventListener('pointerdown',function first(e){document.removeEventListener('pointerdown',first,true);if(e.target.id!=='snd')setSound(true)},true)}
+if(wantSound){$('snd').textContent='Sound on (tap)';document.addEventListener('pointerdown',function first(e){document.removeEventListener('pointerdown',first,true);if(e.target.id!=='snd')setSound(true)},true)}
 document.addEventListener('click',e=>{if(e.target.closest('#dis button,#designs button,#missions button,.seg button,#spd button'))sfx('click')});
 $('reset').onclick=()=>{if(S.mis&&!S.mis.done)startMission(S.mis.def.id);else{init();running=true;ui()}};
 
@@ -92,9 +111,15 @@ const P=pnl(),hrs=S.t/60;$('pl').innerHTML=P.rows.map(r=>'<tr><td>'+r[0]+'</td><
 let ki=0;for(let i=1;i<4;i++)if(S.util[i]>S.util[ki])ki=i;
 $('bal').innerHTML=S.st.map((st,i)=>'<div class="'+(i===ki?'k':'')+'"><b>S'+(i+1)+'</b><span><i style="width:'+Math.max(2,Math.round(S.util[i]*100))+'%"></i></span><em>'+Math.round(S.util[i]*100)+'%</em></div>').join('')+'<p>Bars show the share of the last hour each station spent working. '+(S.t>20?'The busiest station, S'+(ki+1)+', is most likely the constraint right now: a minute lost there is a minute lost for the whole line.':'Give it a few minutes to settle.')+'</p>';
 const M=S.mis;$('mcard').hidden=!M;
-if(M){$('mname').textContent=M.def.n;$('mtime').textContent=M.done?'Shift over':(()=>{const r=Math.max(0,SHIFT-S.t);return Math.floor(r/60)+'h '+String(Math.floor(r%60)).padStart(2,'0')+'m'})();$('msub').textContent=M.done?'Results are in the panel under the plant':'left in the shift';
+if(M){const won=M.done?M.res.filter(r=>r.ok).length:0,allWon=M.done&&won===M.res.length,left=Math.max(0,SHIFT-S.t);
+$('mname').textContent=M.def.n;
+$('mtime').textContent=M.done?(allWon?'Mission passed':'Mission failed'):Math.floor(left/60)+'h '+String(Math.floor(left%60)).padStart(2,'0')+'m left';
+$('mtime').className='mt'+(M.done?(allWon?' pass':' fail'):'');
+$('msub').textContent=M.done?won+' of '+M.res.length+' goals met. Results under '+(wide.matches?'the plant':'Systems')+'.':'Goals by 14:00';
+$('mbrief').textContent=M.def.brief.replace(/<[^>]*>/g,'');
 $('mgoals').innerHTML=M.def.goals.map(()=>'<li><span></span><span class="st"></span><small></small></li>').join('');
-$('mgoals').querySelectorAll('li').forEach((li,i)=>{const g=M.def.goals[i],ok=M.done?M.res[i].ok:pass(g);li.children[0].textContent=g.l;const st=li.children[1];st.textContent=M.done?(ok?'Pass':'Fail'):(ok?'On track':'Off track');st.className='st '+(ok?'on':'off');li.children[2].textContent='Now: '+GFMT[g.k](M.done?M.res[i].v:GM[g.k]())})}
+$('mgoals').querySelectorAll('li').forEach((li,i)=>{const g=M.def.goals[i],ok=M.done?M.res[i].ok:pass(g);li.children[0].textContent=g.l;const st=li.children[1];st.textContent=M.done?(ok?'Pass':'Fail'):(ok?'On track':'Off track');st.className='st '+(ok?'on':'off');li.children[2].textContent='Now: '+GFMT[g.k](M.done?M.res[i].v:GM[g.k]())});
+if(M.done&&!M.shown){M.shown=true;showResult()}}
 $('log').innerHTML=S.log.slice(0,14).map(l=>'<li class="'+l.k+'"><time>'+hm(l.t)+'</time><span></span></li>').join('');
 $('log').querySelectorAll('li span').forEach((sp,i)=>{sp.textContent=S.log[i].msg});
 charts();chartTable();

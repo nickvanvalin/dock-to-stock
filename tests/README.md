@@ -8,6 +8,7 @@ These tests open the game in a real (hidden) Chrome browser, click buttons like 
 | `checks/smoke.js` | The game loads and the clock runs, Pause stops it, Restart resets it, and nothing is wider than a phone screen. |
 | `checks/plant.js` | Every plant design runs a full shift, every system button works mid-shift, and every disruption can be started and cleared. |
 | `checks/missions.js` | Each mission can be won with its intended fix, and missions 2 to 6 can't be won by doing nothing. |
+| `checks/layout.js` | The plant and the Systems buttons can be seen together on a phone and a desktop, tapping the floor shows the lesson, the mission card shows the result, the page only scrolls to it when it should, and nothing is too wide at six screen widths. |
 
 Any error in the browser console also fails the test.
 
@@ -37,4 +38,4 @@ node tests/run.js missions     only tests with "missions" in their name
 
 ## How to add a test
 
-Add a file to `tests/checks/` that exports a list of tests. Each has a `name` and a `run(t)` function. `t.page` is the open game. Use `check(condition, message)` from `tests/helpers.js` to fail with a message. Set `browser: false` if no browser is needed.
+Add a file to `tests/checks/` that exports a list of tests. Each has a `name` and a `run(t)` function. `t.page` is the open game. Use `check(condition, message)` from `tests/helpers.js` to fail with a message. Set `browser: false` if no browser is needed, or `viewport: { width, height }` for another screen size.

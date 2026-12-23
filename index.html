@@ -57,20 +57,41 @@ header p{margin:6px 0 0;color:#c9cbcf;max-width:66ch}
 
 <style>
 main{display:grid;gap:16px;padding-top:8px;padding-bottom:28px}
-@media(min-width:980px){main{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}}
+/* Phone and tablet: one column. The two .col boxes step aside so "order" can sort their panels. */
+.col{display:contents}
+#controls{display:grid;gap:16px}
+#deck #controls{margin-top:16px}
+/* .deck is a plain block, not a grid, so the sticky plant can travel its full height */
+#pstat,#ppl{order:1}#pbal{order:2}#pdis{order:3}#plog{order:4}
+/* Desktop: two columns. js/ui.js moves #controls from .deck to the top of the right column. */
+@media(min-width:980px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.col{display:grid;gap:16px;align-content:start}#deck,#mcard{scroll-margin-top:8px}/* a longer or shorter lesson must not nudge the buttons in the right column */main>.col:first-child{overflow-anchor:none}#pstat,#ppl,#pbal,#pdis,#plog{order:0}}
 .stage{background:var(--dk);border-radius:14px;padding:8px}
-.cvw{position:relative;aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#2a2d31}
+.cvw{position:relative;width:100%;aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#2a2d31}
 @media(min-width:600px){.cvw{aspect-ratio:5/3}}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .zoom{position:absolute;right:8px;top:8px;display:flex;gap:6px}
 @media(min-width:600px){.zoom{flex-direction:column}}
 .zoom button{width:44px;height:44px;border:0;border-radius:8px;background:rgba(23,25,28,.85);color:#fff;font-weight:700;font-size:20px}
-.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 2px 2px;color:#e9e8e2}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0 0;color:#e9e8e2}
+#spd{display:flex;gap:6px}
 .clk{font:700 24px/1 "Barlow Condensed",sans-serif;margin-right:auto;font-variant-numeric:tabular-nums}
-.bar button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:8px;background:#2c3036;color:#f3f2ec;font-weight:600;font-size:15px}
+.bar button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:8px;background:#2c3036;color:#f3f2ec;font-weight:600;font-size:15px;line-height:1.15}
 .bar button[aria-pressed=true]{background:var(--acc);color:var(--dk)}
 .hint{font-size:13px;color:#aeb2b8;margin:4px 2px 2px}
-.learn{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:16px;margin-top:14px}
+@media(max-width:979.98px){.hint{display:none}}
+@media(min-width:980px) and (max-width:1199px){.bar button{padding:0 8px;font-size:14px}}
+/* Phone bar: tighter buttons so everything fits in two rows. Where the rows break depends on the font. */
+@media(max-width:599px){.bar button{padding:0 8px}#snd{max-width:104px}#play{flex:1 0 62px}#spd{flex:4 0 194px}#spd button{flex:1}}
+@media(max-width:359px){.clk{font-size:20px}.bar button{font-size:14px}#snd{max-width:82px}}
+/* The plant stays in view while the mission card and Systems scroll under it */
+@media(max-width:979.98px) and (min-height:500px){
+.stage{position:sticky;top:0;z-index:5;border-radius:0 0 14px 14px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.cvw{max-height:45vh}
+#controls button{scroll-margin-top:calc(min(60vw,45vh) + 130px)} /* keyboard focus never lands behind the plant */
+}
+/* Short screens (a phone on its side): no sticky, and leave room to scroll past the plant */
+@media(max-width:979.98px) and (max-height:499.98px){.cvw{max-height:70vh}}
+.learn{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:16px}
 .learn h3{font-size:26px}
 .learn p{margin:8px 0 0;max-width:70ch}
 .learn ul{margin:6px 0 0;padding-left:20px;max-width:70ch}
@@ -78,17 +99,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .learn .pass{color:var(--ok);font-weight:700}.learn .fail{color:var(--bad);font-weight:700}
 </style>
 <main class="wrap">
-<div>
+<div class="col">
+<div id="deck">
 <div class="stage">
 <div class="cvw"><canvas id="cv" aria-label="Top-down view of the plant floor. Tap a zone to learn about it."></canvas>
 <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit plant to view" style="font-size:14px">Fit</button></div></div>
-<div class="bar"><span class="clk" id="clk">Day 1 06:00</span><button id="play" aria-pressed="false">Pause</button><span id="spd"></span><button id="reset">Restart</button><button id="snd" aria-pressed="false">Sound off</button></div>
+<div class="bar"><span class="clk" id="clk">Day 1 06:00</span><button id="reset">Restart</button><button id="snd" aria-pressed="false">Sound off</button><button id="play" aria-pressed="false">Pause</button><span id="spd"></span></div>
 <p class="hint">Drag to pan, pinch or scroll to zoom, tap anything on the floor to learn what it does.</p>
 </div>
-<section class="learn" aria-live="polite"><h3 id="lt"></h3><div id="lb"></div></section>
+</div>
+<section class="learn" id="learn" aria-live="polite"><h3 id="lt"></h3><div id="lb"></div></section>
 
 <style>
-.trend{margin-top:14px}
 .trend svg{display:block;width:100%;height:96px;touch-action:pan-y}
 .trend svg+svg{margin-top:6px;border-top:1px solid var(--ln)}
 .trend text{font:600 12px Barlow,sans-serif;fill:var(--mut)}
@@ -106,10 +128,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 <svg id="c3" role="img" aria-label="Finished goods waiting over the shift"></svg>
 <details><summary>Show as a table</summary><div class="scroll"><table id="ctab"></table></div></details>
 </section>
+<section class="card" id="pbal"><h2>Line balance</h2><div class="bal" id="bal"></div></section>
+<section class="card" id="plog"><h2>Floor log</h2><ul class="log" id="log"></ul></section>
 </div>
 
 <style>
-.side{display:grid;gap:16px;align-content:start}
 .card{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:14px 16px}
 .card h2{margin-bottom:8px}
 .board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
@@ -119,13 +142,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .board .bad b{color:var(--bad)}
 @media(min-width:600px) and (max-width:979px){.board{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .mis{background:var(--dk);color:#f3f2ec;border-color:var(--dk)}
-.mis h2{color:#fff}
-.mis .mt{font:700 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}
-.mis .ms2{font-size:13px;color:#b9bcc1;margin:2px 0 8px}
-.goals{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.goals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border-top:1px solid #33373e;padding-top:8px}
+.mhead{margin-bottom:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.mis h2{color:#fff;margin:0}
+.mis .mb{margin:0 0 6px;font-size:15px;line-height:1.4}
+.mis .mt{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}
+.mis .mt.pass,.mis .mt.fail{color:#4cc27e;font-size:22px;line-height:30px} /* no wider than the time it replaces, so the card keeps its height */
+.mis .mt.fail{color:#ff8a80}
+.mis .ms2{font-size:13px;line-height:1.3;color:#b9bcc1;margin:0 0 6px}
+.goals{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:15px;line-height:1.3}
+.goals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;border-top:1px solid #33373e;padding-top:7px}
 .goals small{grid-column:1/-1;color:#b9bcc1;font-size:13px}
-.goals .st{font-weight:700;font-size:14px}
+.goals .st{font-weight:700;font-size:14px;min-width:66px;text-align:right}
 .goals .on{color:#4cc27e}.goals .off{color:#ff8a80}
 .mrow{display:flex;gap:8px;margin-top:12px}
 .mrow button{flex:1;min-height:44px;border:0;border-radius:8px;background:#2c3036;color:#f3f2ec;font-weight:700}
@@ -152,22 +179,26 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .dis span{display:block;font-size:13px;color:var(--mut);line-height:1.3;margin-top:2px}
 .sg{display:grid;gap:4px;margin-top:10px}
 .sg>span{font-size:13px;color:var(--mut);font-weight:600}
+@media(min-width:600px){.sg{grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{flex:1 1 auto;min-height:44px;padding:0 10px;border:2px solid var(--ln);border-radius:8px;background:transparent;font-weight:600;font-size:15px}
+@media(max-width:599px){.seg button{padding:0 6px}}
+@media(min-width:980px){.seg{gap:5px}.seg button{padding:0 6px;font-size:14px}}
+@media(min-width:980px) and (pointer:fine){.seg button{min-height:36px}} /* a mouse needs less room than a finger */
 .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--dk)}
 .log{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:7px;max-height:300px;overflow:auto}
 .log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;line-height:1.35}
 .log time{color:var(--mut);font-variant-numeric:tabular-nums;font-weight:600}
 .log .bad time{color:var(--bad)}.log .good time{color:var(--ok)}.log .warn time{color:var(--warn)}
 </style>
-<aside class="side">
-<section class="card mis" id="mcard" hidden><h2 id="mname"></h2><div class="mt" id="mtime"></div><div class="ms2" id="msub">left in the shift</div><ul class="goals" id="mgoals"></ul><div class="mrow"><button id="mretry">Retry</button><button id="mexit">Exit mission</button></div></section>
-<section class="card"><h2>Status board</h2><div class="board" id="board"></div></section>
-<section class="card"><h2>Shift P&amp;L</h2><table class="pl" id="pl"></table></section>
-<section class="card"><h2>Line balance</h2><div class="bal" id="bal"></div></section>
-<section class="card"><h2>Break something</h2><div class="dis" id="dis"></div></section>
+<aside class="col" id="side">
+<div id="controls">
+<section class="card mis" id="mcard" hidden><div class="mhead"><h2 id="mname"></h2><div class="mt" id="mtime"></div></div><p class="mb" id="mbrief"></p><div class="ms2" id="msub"></div><ul class="goals" id="mgoals"></ul><div class="mrow"><button id="mretry">Retry</button><button id="mexit">Exit mission</button></div></section>
 <section class="card"><h2>Systems</h2><div id="sys"></div></section>
-<section class="card"><h2>Floor log</h2><ul class="log" id="log"></ul></section>
+</div>
+<section class="card" id="pstat"><h2>Status board</h2><div class="board" id="board"></div></section>
+<section class="card" id="ppl"><h2>Shift P&amp;L</h2><table class="pl" id="pl"></table></section>
+<section class="card" id="pdis"><h2>Break something</h2><div class="dis" id="dis"></div></section>
 </aside>
 </main>
 
