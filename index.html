@@ -143,6 +143,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 @media(min-width:600px) and (max-width:979px){.board{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .mis{background:var(--dk);color:#f3f2ec;border-color:var(--dk)}
 .mhead{margin-bottom:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+@media(max-width:599px){.mhead{display:grid}} /* always stacked on phones, so the result takes the same space as the time */
 .mis h2{color:#fff;margin:0}
 .mis .mb{margin:0 0 6px;font-size:15px;line-height:1.4}
 .mis .mt{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}

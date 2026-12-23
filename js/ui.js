@@ -10,7 +10,11 @@ function showPlant(){if(!onScreen(cv)||!onScreen($('sys')))scrollToPanel('deck')
 // True while a finger or a mouse button is down, so the page never moves under it.
 // Touch events, not pointer events: the browser sends pointercancel when a finger starts to scroll.
 let fingerDown=false,mouseDown=false;
-for(const type of ['touchstart','touchend','touchcancel'])document.addEventListener(type,e=>{fingerDown=e.touches.length>0},{passive:true});
+// ui() can replace the touched row mid-swipe. A removed row still hears its own touchend, but the document doesn't,
+// so listen on the row too. Adding the same function twice to one element has no effect, so listeners don't pile up.
+function trackFingers(e){fingerDown=e.touches.length>0;
+if(e.targetTouches.length)for(const type of ['touchend','touchcancel'])e.target.addEventListener(type,trackFingers,{passive:true,once:true})}
+for(const type of ['touchstart','touchend','touchcancel'])document.addEventListener(type,trackFingers,{passive:true});
 for(const type of ['mousedown','mousemove','mouseup'])document.addEventListener(type,e=>{mouseDown=e.buttons>0});
 // When a mission ends, bring the result into view, but only for a player who is watching the plant and can't see a result yet.
 function showResult(){if(fingerDown||mouseDown)return;

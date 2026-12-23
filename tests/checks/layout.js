@@ -204,6 +204,45 @@ module.exports = [
     },
   },
   {
+    name: 'layout: phone, still scrolls after swipes on a goal row that was replaced mid-swipe',
+    viewport: PHONE,
+    async run({ page }) {
+      await startMission(page, 'm2');
+      await waitForScrollEnd(page);
+      const touch = await page.context().newCDPSession(page);
+      const send = (type, ...points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      const fingerIsDown = () => page.evaluate(() => fingerDown);
+      const spot = await page.locator('#mgoals li:first-child').boundingBox();
+      const first = { x: spot.x + 30, y: spot.y + 15, id: 0 }, second = { x: spot.x + 60, y: spot.y + 15, id: 1 };
+
+      // two fingers on one row: lifting the first must not look like both are up
+      await send('touchStart', first);
+      await send('touchStart', first, second);
+      await page.evaluate(() => ui());
+      await send('touchEnd', second);
+      check(await fingerIsDown(), 'one of two fingers was lifted, but both were counted as up');
+      await send('touchEnd');
+      check(!(await fingerIsDown()), 'both fingers are up, but one is still counted as down');
+
+      // one finger: a real swipe that scrolls the page
+      const startY = await page.evaluate(() => scrollY);
+      await send('touchStart', first);
+      await page.evaluate(() => {
+        const row = document.querySelector('#mgoals li');
+        ui();
+        if (row.isConnected) throw new Error('ui() no longer replaces the goal rows, so this test proves nothing');
+      });
+      for (let i = 1; i <= 10; i++) await send('touchMove', { ...first, y: first.y - i * 10 });
+      await send('touchEnd');
+      check(await page.evaluate(() => scrollY) > startY, 'the swipe did not scroll the page');
+      check(!(await fingerIsDown()), 'the finger is up, but it is still counted as down');
+      await waitForScrollEnd(page);
+      await scrollToSystemsEnd(page);
+      await finishMission(page);
+      check(!(await hiddenOnes(page, '#mtime')).length, 'the page did not scroll to the result');
+    },
+  },
+  {
     name: 'layout: no scroll at the end while a mouse button is down',
     viewport: PHONE,
     async run({ page }) {
@@ -236,6 +275,34 @@ module.exports = [
             return gap() - before;
           }, id);
           check(Math.abs(moved) < 1, `${id} at ${width} wide: Systems moved ${moved}px`);
+        }
+      }
+    },
+  },
+  {
+    name: 'layout: phone, the mission card header keeps its height when a mission ends',
+    async run({ page }) {
+      await page.click('#tabM');
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 664 });
+        for (const id of await page.evaluate(() => MISSIONS.map((mission) => mission.id))) {
+          const seen = await page.evaluate((missionId) => {
+            const header = document.querySelector('.mhead');
+            startMission(missionId);
+            running = false;
+            // the test font is wide, so also check with narrow letters, like the real font
+            const heights = () => ['normal', '-2px'].map((spacing) => {
+              header.style.letterSpacing = spacing;
+              return header.offsetHeight;
+            }).join(' and ');
+            while (S.t < SHIFT - 1) step(0.2);
+            ui();
+            const before = heights();
+            while (!S.mis.done) step(0.2);
+            ui();
+            return { before, after: heights() };
+          }, id);
+          check(seen.before === seen.after, `${id} at ${width} wide: the header went from ${seen.before}px to ${seen.after}px`);
         }
       }
     },
